@@ -421,65 +421,119 @@ export const InteractiveGraphics = ({
     filterLayerAndStep,
   })
 
-  const filterAndLimit = <T,>(
+  const filterObjects = <T,>(
     objects: T[] | undefined,
     filterFn: (obj: T) => boolean,
   ): (T & { originalIndex: number })[] => {
     if (!objects) return []
-    const filtered = objects
+    return objects
       .map((obj, index) => ({ ...obj, originalIndex: index }))
       .filter(filterFn)
-    return objectLimit ? filtered.slice(-objectLimit) : filtered
   }
 
-  const filteredLines = useMemo(
+  const allFilteredLines = useMemo(
     () =>
-      filterAndLimit(graphics.lines, filterLines).sort(
+      filterObjects(graphics.lines, filterLines).sort(
         (a, b) =>
           (a.zIndex ?? 0) - (b.zIndex ?? 0) ||
           a.originalIndex - b.originalIndex,
       ),
     [graphics.lines, filterLines, objectLimit],
   )
-  const filteredInfiniteLines = useMemo(
-    () => filterAndLimit(graphics.infiniteLines, filterLayerAndStep),
+  const allFilteredInfiniteLines = useMemo(
+    () => filterObjects(graphics.infiniteLines, filterLayerAndStep),
     [graphics.infiniteLines, filterLayerAndStep, objectLimit],
   )
-  const filteredRects = useMemo(
-    () => sortRectsByArea(filterAndLimit(graphics.rects, filterRects)),
+  const allFilteredRects = useMemo(
+    () => sortRectsByArea(filterObjects(graphics.rects, filterRects)),
     [graphics.rects, filterRects, objectLimit],
   )
-  const filteredPolygons = useMemo(
-    () => filterAndLimit(graphics.polygons, filterPolygons),
+  const allFilteredPolygons = useMemo(
+    () => filterObjects(graphics.polygons, filterPolygons),
     [graphics.polygons, filterPolygons, objectLimit],
   )
-  const filteredPoints = useMemo(
-    () => filterAndLimit(graphics.points, filterPoints),
+  const allFilteredPoints = useMemo(
+    () => filterObjects(graphics.points, filterPoints),
     [graphics.points, filterPoints, objectLimit],
   )
-  const filteredCircles = useMemo(
-    () => filterAndLimit(graphics.circles, filterCircles),
+  const allFilteredCircles = useMemo(
+    () => filterObjects(graphics.circles, filterCircles),
     [graphics.circles, filterCircles, objectLimit],
   )
-  const filteredTexts = useMemo(
-    () => filterAndLimit(graphics.texts, filterTexts),
+  const allFilteredTexts = useMemo(
+    () => filterObjects(graphics.texts, filterTexts),
     [graphics.texts, filterTexts, objectLimit],
   )
-  const filteredArrows = useMemo(
-    () => filterAndLimit(graphics.arrows, filterArrows),
+  const allFilteredArrows = useMemo(
+    () => filterObjects(graphics.arrows, filterArrows),
     [graphics.arrows, filterArrows, objectLimit],
   )
 
   const totalFilteredObjects =
-    filteredInfiniteLines.length +
-    filteredLines.length +
-    filteredRects.length +
-    filteredPolygons.length +
-    filteredPoints.length +
-    filteredCircles.length +
-    filteredTexts.length +
-    filteredArrows.length
-  const isLimitReached = objectLimit && totalFilteredObjects > objectLimit
+    allFilteredInfiniteLines.length +
+    allFilteredLines.length +
+    allFilteredRects.length +
+    allFilteredPolygons.length +
+    allFilteredPoints.length +
+    allFilteredCircles.length +
+    allFilteredTexts.length +
+    allFilteredArrows.length
+  const isLimitReached =
+    objectLimit !== undefined && totalFilteredObjects > objectLimit
+
+  const visibleObjectKeys = useMemo(() => {
+    if (!isLimitReached) return null
+
+    return new Set(
+      [
+        ...allFilteredArrows.map((object) => `arrow:${object.originalIndex}`),
+        ...allFilteredInfiniteLines.map(
+          (object) => `infinite-line:${object.originalIndex}`,
+        ),
+        ...allFilteredLines.map((object) => `line:${object.originalIndex}`),
+        ...allFilteredRects.map((object) => `rect:${object.originalIndex}`),
+        ...allFilteredPolygons.map(
+          (object) => `polygon:${object.originalIndex}`,
+        ),
+        ...allFilteredCircles.map((object) => `circle:${object.originalIndex}`),
+        ...allFilteredTexts.map((object) => `text:${object.originalIndex}`),
+        ...allFilteredPoints.map((object) => `point:${object.originalIndex}`),
+      ].slice(-objectLimit),
+    )
+  }, [
+    allFilteredArrows,
+    allFilteredCircles,
+    allFilteredInfiniteLines,
+    allFilteredLines,
+    allFilteredPoints,
+    allFilteredPolygons,
+    allFilteredRects,
+    allFilteredTexts,
+    isLimitReached,
+    objectLimit,
+  ])
+
+  const limitByVisibleKeys = <T extends { originalIndex: number }>(
+    type: string,
+    objects: T[],
+  ) => {
+    if (!visibleObjectKeys) return objects
+    return objects.filter((object) =>
+      visibleObjectKeys.has(`${type}:${object.originalIndex}`),
+    )
+  }
+
+  const filteredArrows = limitByVisibleKeys("arrow", allFilteredArrows)
+  const filteredInfiniteLines = limitByVisibleKeys(
+    "infinite-line",
+    allFilteredInfiniteLines,
+  )
+  const filteredLines = limitByVisibleKeys("line", allFilteredLines)
+  const filteredRects = limitByVisibleKeys("rect", allFilteredRects)
+  const filteredPolygons = limitByVisibleKeys("polygon", allFilteredPolygons)
+  const filteredCircles = limitByVisibleKeys("circle", allFilteredCircles)
+  const filteredTexts = limitByVisibleKeys("text", allFilteredTexts)
+  const filteredPoints = limitByVisibleKeys("point", allFilteredPoints)
 
   return (
     <div>
